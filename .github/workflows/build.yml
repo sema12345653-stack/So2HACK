@@ -396,6 +396,7 @@ jobs:
                   if (!Settings.canDrawOverlays(this)) { note("Сначала разреши оверлей"); openOverlay(); return }
                   if (!S2Accessibility.enabled(this)) { note("Сначала включи Accessibility"); openAccessibility(); return }
                   val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                  @Suppress("DEPRECATION")
                   startActivityForResult(mpm.createScreenCaptureIntent(), REQ_PROJ)
               }
               private fun stop() {
@@ -489,7 +490,7 @@ jobs:
                   super.onCreate()
                   wm = getSystemService(WINDOW_SERVICE) as WindowManager
                   prefs = getSharedPreferences("cfg", MODE_PRIVATE)
-                  val loaded = runCatching { OpenCVLoader.initDebug() }.getOrDefault(false)
+                  val loaded = runCatching { OpenCVLoader.initLocal() }.getOrDefault(false)
                   if (!loaded) { stopSelf(); return }
                   addEsp()
                   addLogo()
@@ -497,8 +498,12 @@ jobs:
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
                   if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
                   val rc = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
-                  val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-                  else @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
+                  val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+                      intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+                  } else {
+                      @Suppress("DEPRECATION")
+                      intent?.getParcelableExtra<Intent>(EXTRA_DATA)
+                  }
                   if (projection == null && rc != -1 && data != null) startCapture(rc, data)
                   foreground()
                   return START_STICKY
@@ -583,7 +588,8 @@ jobs:
               }
               private fun overlayType(): Int = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
               private fun toggleMenu() {
-                  if (menu != null) { wm.removeView(menu); menu = null; return }
+                  val m = menu
+                  if (m != null) { wm.removeView(m); menu = null; return }
                   val v = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setBackgroundColor(0xCC101010.toInt())
@@ -633,7 +639,7 @@ jobs:
           EOF
 
       - name: Build APK
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
