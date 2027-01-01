@@ -18,12 +18,10 @@ jobs:
           java-version: 17
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: 8.2
+      - name: Accept Android licenses
+        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
       - name: Generate project files
         run: |
@@ -172,12 +170,10 @@ jobs:
                   val cy: Float get() = (t + b) / 2f
                   val area: Float get() = (r - l) * (b - t)
               }
-
               private val rgba = Mat()
               private val hsv = Mat()
               private val mask = Mat()
               private val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0))
-
               @Synchronized
               fun detect(bmp: Bitmap, minArea: Double, hMin: Int, hMax: Int, sMin: Int, vMin: Int): List<Box> {
                   Utils.bitmapToMat(bmp, rgba)
@@ -220,7 +216,6 @@ jobs:
                   @Volatile
                   private var inst: S2Accessibility? = null
                   private val main = Handler(Looper.getMainLooper())
-
                   fun enabled(ctx: Context): Boolean {
                       if (inst != null) return true
                       val am = ctx.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
@@ -230,7 +225,6 @@ jobs:
                       val flat = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
                       return flat.split(':').any { it.substringBefore('/') == ctx.packageName }
                   }
-
                   fun tap(x: Float, y: Float) {
                       val s = inst ?: return
                       main.post {
@@ -242,17 +236,10 @@ jobs:
                       }
                   }
               }
-
-              override fun onServiceConnected() {
-                  super.onServiceConnected()
-                  inst = this
-              }
+              override fun onServiceConnected() { super.onServiceConnected(); inst = this }
               override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
               override fun onInterrupt() {}
-              override fun onUnbind(intent: Intent?): Boolean {
-                  inst = null
-                  return super.onUnbind(intent)
-              }
+              override fun onUnbind(intent: Intent?): Boolean { inst = null; return super.onUnbind(intent) }
           }
           EOF
 
@@ -344,12 +331,10 @@ jobs:
                   private val OK = Color.parseColor("#38E0A0")
                   private val BAD = Color.parseColor("#FF6B6B")
               }
-
               private lateinit var accStatus: TextView
               private lateinit var ovlStatus: TextView
               private lateinit var startBtn: Button
               private lateinit var log: TextView
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   val col = LinearLayout(this).apply {
@@ -382,9 +367,7 @@ jobs:
                       requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
                   }
               }
-
               override fun onResume() { super.onResume(); refresh() }
-
               private fun refresh() {
                   val acc = S2Accessibility.enabled(this)
                   accStatus.text = if (acc) "да" else "нет"
@@ -394,31 +377,26 @@ jobs:
                   ovlStatus.setTextColor(if (ovl) OK else BAD)
                   startBtn.isEnabled = acc && ovl
               }
-
               private fun openOverlay() {
                   val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                   runCatching { startActivity(i) }.onFailure { note("Нет экрана разрешений оверлея") }
               }
-
               private fun openAccessibility() {
                   val direct = Intent(Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS).setData(Uri.parse("package:$packageName"))
                   runCatching { startActivity(direct) }.onFailure {
                       runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.onFailure { note("Нет экрана спец. возможностей") }
                   }
               }
-
               private fun start() {
                   if (!Settings.canDrawOverlays(this)) { note("Сначала разреши оверлей"); openOverlay(); return }
                   if (!S2Accessibility.enabled(this)) { note("Сначала включи Accessibility"); openAccessibility(); return }
                   val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                   startActivityForResult(mpm.createScreenCaptureIntent(), REQ_PROJ)
               }
-
               private fun stop() {
                   startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_STOP))
                   note("Остановлено")
               }
-
               @Deprecated("Deprecated in Java")
               override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
                   super.onActivityResult(requestCode, resultCode, data)
@@ -430,7 +408,6 @@ jobs:
                       if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
                   }
               }
-
               private fun statusRow(parent: LinearLayout, label: String): TextView {
                   val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                   row.addView(TextView(this).apply { text = "$label: "; textSize = 14f })
@@ -487,7 +464,6 @@ jobs:
                   private const val CH = "s2v"
                   private const val NID = 0x52
               }
-
               private lateinit var wm: WindowManager
               private lateinit var prefs: SharedPreferences
               private var logo: LogoView? = null
@@ -503,9 +479,7 @@ jobs:
               private var frameHandler: Handler? = null
               private var lastFrame = 0L
               private var boxes: List<Vision.Box> = emptyList()
-
               override fun onBind(i: Intent?): IBinder? = null
-
               override fun onCreate() {
                   super.onCreate()
                   wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -515,7 +489,6 @@ jobs:
                   addEsp()
                   addLogo()
               }
-
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
                   if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
                   val rc = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
@@ -525,7 +498,6 @@ jobs:
                   foreground()
                   return START_STICKY
               }
-
               private fun startCapture(rc: Int, data: Intent) {
                   val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                   val p = runCatching { mpm.getMediaProjection(rc, data) }.getOrNull() ?: return
@@ -535,7 +507,6 @@ jobs:
                   }, main)
                   buildDisplay(p)
               }
-
               @SuppressLint("WrongConstant")
               private fun buildDisplay(p: MediaProjection) {
                   val m = DisplayMetrics()
@@ -550,7 +521,6 @@ jobs:
                       try { onFrame(img) } finally { img.close() }
                   }, frameHandler)
               }
-
               private fun onFrame(img: Image) {
                   val now = SystemClock.elapsedRealtime()
                   if (now - lastFrame < 33) return
@@ -573,23 +543,19 @@ jobs:
                       S2Accessibility.tap(imgW / 2f + dx * smooth, imgH / 2f + dy * smooth)
                   }
               }
-
               private fun stopCapture() {
                   reader?.close(); reader = null
                   display?.release(); display = null
                   projection?.stop(); projection = null
                   imgThread?.quitSafely(); imgThread = null
               }
-
               override fun onDestroy() { stopCapture(); super.onDestroy() }
-
               private fun foreground() {
                   val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                   if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CH, "S2V", NotificationManager.IMPORTANCE_LOW))
                   val n = Notification.Builder(this, CH).setContentTitle("S2Vision").setSmallIcon(android.R.drawable.ic_menu_compass).build()
                   startForeground(NID, n)
               }
-
               @SuppressLint("ClickableViewAccessibility")
               private fun addEsp() {
                   esp = EspView(this).apply { setBoxes(emptyList()) }
@@ -601,7 +567,6 @@ jobs:
                   ).apply { gravity = Gravity.TOP or Gravity.START }
                   wm.addView(esp, lp)
               }
-
               private fun addLogo() {
                   logo = LogoView(this).apply { setOnClickListener { toggleMenu() } }
                   val size = (56 * resources.displayMetrics.density).toInt()
@@ -611,9 +576,7 @@ jobs:
                   }
                   wm.addView(logo, lp)
               }
-
               private fun overlayType(): Int = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
-
               private fun toggleMenu() {
                   if (menu != null) { wm.removeView(menu); menu = null; return }
                   val v = LinearLayout(this).apply {
@@ -637,13 +600,11 @@ jobs:
                   wm.addView(v, lp)
                   menu = v
               }
-
               private fun switch(label: String, key: String, def: Boolean): Switch = Switch(this).apply {
                   text = label
                   isChecked = prefs.getBoolean(key, def)
                   setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
               }
-
               private fun seek(label: String, key: String, min: Int, max: Int, def: Int): LinearLayout {
                   val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                   val tv = TextView(this).apply { text = "$label: $def"; textSize = 12f; width = 220 }
